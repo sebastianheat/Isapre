@@ -3,7 +3,8 @@
 
 import { obtenerSesion } from "@/lib/auth";
 import { autorizadoPorToken } from "@/lib/token-operacion";
-import { candidatosTraspaso, jefeDeEquipo, traspasarCandidatos } from "@/lib/traspaso";
+import { candidatosTraspaso, jefeDeEquipo, traspasarCandidatos, traspasarTodos } from "@/lib/traspaso";
+import { getUsuario } from "@/lib/usuarios";
 import type { Lead } from "@/lib/leads";
 
 export const runtime = "nodejs";
@@ -35,6 +36,13 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const por = await autorizado(req);
   if (!por) return Response.json({ error: "No autorizado" }, { status: 401 });
+  // { todosA: email }: pasa TODOS los leads a ese usuario (debe existir).
+  const body = (await req.json().catch(() => null)) as { todosA?: unknown } | null;
+  if (typeof body?.todosA === "string") {
+    const u = await getUsuario(body.todosA);
+    if (!u) return Response.json({ error: "Ese usuario no existe." }, { status: 400 });
+    return Response.json(await traspasarTodos(u.email, por, `Lead reasignado a ${u.nombre || u.email}`));
+  }
   const jefe = await jefeDeEquipo();
   if (!jefe) return Response.json({ error: "No hay un administrador (jefe de equipo)." }, { status: 400 });
   return Response.json({ jefe, ...(await traspasarCandidatos(jefe.email, por)) });

@@ -100,3 +100,21 @@ export async function traspasarCandidatos(
   }
   return { sinDueno, impugnados, fallidos };
 }
+
+// Pasa TODOS los leads (de cualquiera, o sin asignar) al destino, sin costo.
+// Uso de operación: dejar el panel con un solo usuario.
+export async function traspasarTodos(
+  destino: string,
+  por: string,
+  motivo: string,
+): Promise<{ traspasados: number; fallidos: string[] }> {
+  const dest = low(destino);
+  const leads = (await listarLeads(5000)).filter((l) => low(l.asignadoA) !== dest);
+  const fallidos: string[] = [];
+  let traspasados = 0;
+  for (const l of leads) {
+    if (await traspasarLead(l.id ?? "", dest, motivo, por)) traspasados++;
+    else fallidos.push(l.nombre);
+  }
+  return { traspasados, fallidos };
+}
